@@ -78,7 +78,7 @@ videos/<id>/feedback.json Comments and sketches, each with a time on the video's
   "audio": [ { "id": "a-music", "src": "music.mp3", "start": 0, "in": 0, "volume": 0.6 } ] }
 ```
 
-- Overlay kinds: `title` (text, sub), `lower` (text, sub), `label` (text), `arrow` (text, `dir`: left|right|up|down|up-right), `highlight` (text: the tag under the frame), `image` (`src` from media), `anim` (`scene`). `anim`: rise|slide|fade|pop|wipe|none. `box` is canvas pixels on 1920×1080: for overlays the box IS the position (data, not a layout instruction), so set it directly.
+- Overlay kinds: `title` (text, sub), `lower` (text, sub), `label` (text), `arrow` (text, `dir`: left|right|up|down|up-right), `highlight` (text: the tag under the frame), `image` (`src` from media), `anim` (`scene`), `video` (picture in picture: `src` a video from media, `in` seconds into it at the overlay's start, `crop` {x,y,w,h} in the file's own pixels, filling the box like cover; `box.radius` rounds the corners; muted unless `volume`). `anim`: rise|slide|fade|pop|wipe|none. `box` is canvas pixels on 1920×1080: for overlays the box IS the position (data, not a layout instruction), so set it directly.
 - Media `in`/`out` are seconds inside the source file; times elsewhere are seconds on the video. Deck clips reuse the deck's slides and motion untouched; `slides` picks a subset, `durations` retimes them for this video only.
 - Overlays use the Platform Signage look from `profile/theme.css` (`.ov-*`). Orange only for what's being pointed at (arrow, highlight), one at a time. If an overlay style is missing, extend the theme, don't inline styles.
 - Never invent facts in overlays either: placeholders like `[Name: fill in]`.
@@ -95,6 +95,8 @@ PitchScenes.register('app-steps', function (tl, root, start, duration) {
 ```
 
 Same motion rules as slides: only seekable GSAP tweens on `tl` at absolute times (`start + …`), **`fromTo` not `from`**, no timers, CSS animations, randomness or external URLs. Use the owner's real product screenshots from `media/` when they exist; never draw fake UI with invented data. A scene without a `.js` falls back to the slide grammar. `videos/sample/` (`npm run sample-video`) has a working example (`scenes/route.*`).
+
+**Talk recordings** ("put the deck on my recorded talk"): `npm run sync-recording -- <deck> <recording> --cam x,y,w,h` transcribes the recording (`scripts/transcribe.py`, faster-whisper on the CPU; needs `pip install faster-whisper`, or `--python`/`PITCH_PYTHON` pointing at a Python that has it), aligns the words to `decks/<deck>/script.md` (one numbered `## ` section per slide, in deck order; the first `**Label:**` paragraph of each is what's spoken), and writes `videos/<deck>-talk/`: the deck timed to the talk, the recording's sound under it, the webcam (`--cam`, recording pixels) as a `video` overlay. `sync.json` lists each slide's time and how many of its words were heard; a `GUESSED` one needs a look. Re-running reuses the cached `transcript.json` and rewrites only `c-deck`, `a-talk` and `o-cam`, so other overlays survive. Options at the top of the script (`--from/--to`, `--lead`, `--box`).
 
 Check your work: `npm run edit -- <id> draft` renders `exports/videos/<id>.mp4` from the originals, then `npm run frames -- <id> 1 4.5 12` writes a contact sheet. Problems (missing media, scene file missing) are listed by the editor and in the render's lint output.
 

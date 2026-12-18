@@ -656,7 +656,7 @@
       if (c.pending) { el.classList.add('pending'); el.classList.remove('missing'); sub = `${fmtShort(c.duration)} · waiting for Claude`; }
     } else if (lane === 'overlays') {
       el.classList.add('overlay-c');
-      label = c.kind === 'image' ? c.src : c.kind === 'anim' ? `Animation · ${c.scene}` : c.text || c.kind;
+      label = c.kind === 'image' || c.kind === 'video' ? c.src : c.kind === 'anim' ? `Animation · ${c.scene}` : c.text || c.kind;
       sub = c.kind;
     } else if (lane === 'audio') {
       el.classList.add('audio-c');
@@ -1143,15 +1143,22 @@
         ${raw.prompt != null ? `<label>What it should show<textarea data-k="prompt" rows="3">${esc(raw.prompt)}</textarea></label>` : ''}
         <p class="note">${c.pending ? `Waiting for Claude: run <code>/apply-feedback video ${esc(vid())}</code> (Copy prompt, top right) and this placeholder becomes the animation.` : `Claude writes animations in <code>videos/${esc(vid())}/scenes/</code>. To change how it moves, comment on it.`}</p>`;
     } else if (lane === 'overlays') {
-      const kinds = ['title', 'lower', 'label', 'arrow', 'highlight', 'image', 'anim'];
+      const kinds = ['title', 'lower', 'label', 'arrow', 'highlight', 'image', 'anim', ...(c.kind === 'video' ? ['video'] : [])];
       html = `<h3><svg><use href="#i-text"/></svg><span></span></h3>${span}
-        <label>Kind<select data-k="kind">${kinds.map((k) => `<option value="${k}"${k === c.kind ? ' selected' : ''}>${{ title: 'Title', lower: 'Lower third', label: 'Label', arrow: 'Arrow', highlight: 'Highlight', image: 'Image', anim: 'Animation' }[k]}</option>`).join('')}</select></label>`;
+        <label>Kind<select data-k="kind">${kinds.map((k) => `<option value="${k}"${k === c.kind ? ' selected' : ''}>${{ title: 'Title', lower: 'Lower third', label: 'Label', arrow: 'Arrow', highlight: 'Highlight', image: 'Image', anim: 'Animation', video: 'Video (picture in picture)' }[k]}</option>`).join('')}</select></label>`;
       if (['title', 'lower', 'label', 'arrow', 'highlight'].includes(c.kind)) {
         html += c.kind === 'title' ? `<label>Text<textarea data-k="text" rows="2">${esc(raw.text)}</textarea></label>` : field('Text', 'text', raw.text);
         if (c.kind === 'title' || c.kind === 'lower') html += field(c.kind === 'lower' ? 'Second line' : 'Subtitle', 'sub', raw.sub);
       }
       if (c.kind === 'arrow') html += `<label>Points<select data-k="dir">${['left', 'right', 'up', 'down', 'up-right'].map((d) => `<option${d === (raw.dir || 'right') ? ' selected' : ''}>${d}</option>`).join('')}</select></label>`;
       if (c.kind === 'image') html += `<label>Image<select data-k="src">${Object.entries(state.project.media).filter(([, i]) => i.kind === 'image').map(([n]) => `<option${n === raw.src ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+      if (c.kind === 'video') {
+        const cr = raw.crop || {};
+        html += `<label>Video<select data-k="src">${Object.entries(state.project.media).filter(([, i]) => i.kind === 'video').map(([n]) => `<option${n === raw.src ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+          ${num('From (s in file)', 'in', raw.in ?? 0, 0.1, 'min="0"')}
+          <fieldset><legend>Crop, in the file's own pixels</legend><div class="row4">
+            ${num('X', 'crop.x', cr.x ?? 0, 1, 'min="0"')}${num('Y', 'crop.y', cr.y ?? 0, 1, 'min="0"')}${num('W', 'crop.w', cr.w ?? '', 1, 'min="1"')}${num('H', 'crop.h', cr.h ?? '', 1, 'min="1"')}</div></fieldset>`;
+      }
       if (c.kind === 'anim') html += `<label>Animation<select data-k="scene">${state.project.scenes.map((s) => `<option${s === raw.scene ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`;
       html += `<label>Entrance<select data-k="anim">${Object.entries(ANIM_NAMES).map(([k, v]) => `<option value="${k}"${k === c.anim ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <div class="row">${num('Starts at (s)', 'start', r2(c.start), 0.1, 'min="0"')}${num('Duration (s)', 'duration', r2(c.duration), 0.1, 'min="0.3"')}</div>
@@ -1194,6 +1201,7 @@
         saveEdit((edit) => {
           const it = itemIn(edit, l, id);
           if (k.startsWith('box.')) { it.box = { ...(it.box || resolvedOf(l, id).box) }; it.box[k.slice(4)] = Math.round(v); }
+          else if (k.startsWith('crop.')) { it.crop = { ...(it.crop || {}) }; it.crop[k.slice(5)] = Math.round(v); }
           else if (k === 'kind') {
             // New kind, new default shape; the words carry over.
             const keep = { text: it.text, sub: it.sub };

@@ -11,7 +11,8 @@
     "video-preview": "node scripts/cli.js video-preview",
     "frames": "node scripts/cli.js frames",
     "edit": "node scripts/cli.js edit",
-    "sample-video": "node scripts/sample-video.js"
+    "sample-video": "node scripts/sample-video.js",
+    "sync-recording": "node scripts/sync-recording.js"
   },
   "type": "commonjs",
   "dependencies": {
